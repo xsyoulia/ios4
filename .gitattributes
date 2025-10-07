@@ -1,2 +1,474 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+//
+//  MaterialOrderAppApp.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import SwiftUI
+
+@main
+struct MaterialOrderAppApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+//
+//  MaterialRequest.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import Foundation
+import SwiftUI
+
+// Модель заявки на материалы
+struct MaterialRequest: Identifiable, Codable {
+    var id = UUID()
+    var workerName: String
+    var department: String
+    var materialType: String
+    var materialName: String
+    var quantity: String
+    var unit: String
+    var urgency: UrgencyLevel
+    var description: String
+    var dateRequested: Date
+    
+    enum UrgencyLevel: String, CaseIterable, Codable {
+        case low = "Низкая"
+        case medium = "Средняя"
+        case high = "Высокая"
+        case urgent = "Срочно"
+    }
+    
+    enum MaterialType: String, CaseIterable {
+        case cement = "Цемент"
+        case concrete = "Бетон"
+        case steel = "Арматура"
+        case brick = "Кирпич"
+        case wood = "Пиломатериалы"
+        case paint = "Лакокрасочные материалы"
+        case tools = "Инструменты"
+        case other = "Другое"
+    }
+}
+//
+//  MaterialRequestForm.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import SwiftUI
+
+struct MaterialRequestForm: View {
+    @State private var workerName: String = ""
+    @State private var department: String = ""
+    @State private var selectedMaterialType: MaterialRequest.MaterialType = .cement
+    @State private var materialName: String = ""
+    @State private var quantity: String = ""
+    @State private var unit: String = ""
+    @State private var selectedUrgency: MaterialRequest.UrgencyLevel = .medium
+    @State private var description: String = ""
+    @State private var showingAlert = false
+    @State private var alertMessage = ""
+    
+    let departments = ["Строительный", "Отделочный", "Электромонтажный", "Сантехнический", "Кровельный"]
+    let units = ["шт", "кг", "м", "м²", "м³", "л", "упак"]
+    // Валидация формы
+    private var isFormValid: Bool {
+        !workerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !department.isEmpty &&
+        !materialName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !unit.isEmpty
+    }
+    
+    // Функция отправки заявки
+    private func submitRequest() {
+    let request = MaterialRequest(
+            workerName: workerName,
+            department: department,
+            materialType: selectedMaterialType.rawValue,
+            materialName: materialName,
+            quantity: quantity,
+            unit: unit,
+            urgency: selectedUrgency,
+            description: description,
+            dateRequested: Date()
+        )
+        
+        // Отправка заявки в отдел снабжения
+        sendToSupplyDepartment(request: request)
+    }
+    // Функция очистки формы после успешной отправки
+    private func clearForm() {
+        workerName = ""
+        department = ""
+        materialName = ""
+        quantity = ""
+        description = ""
+        selectedMaterialType = .cement
+        selectedUrgency = .medium
+        unit = units[0]
+    }
+    // Функция отправки данных
+    private func sendToSupplyDepartment(request: MaterialRequest) {
+        // Здесь можно добавить различные способы отправки:
+        // 1. Email
+        // 2. API запрос к серверу
+        // 3. Сохранение в локальную базу данных
+        
+}
+    var body: some View {
+        NavigationView {
+            Form {
+                // Секция информации о работнике
+                Section(header: Text("Информация о заявителе")) {
+                    TextField("ФИО работника", text: $workerName)
+                        
+                    Picker("Отдел", selection: $department) {
+                        ForEach(departments, id: \.self) { dept in
+                            Text(dept).tag(dept)
+                        }
+                    }
+                }
+                
+                // Секция материалов
+                Section(header: Text("Информация о материале")) {
+                    Picker("Тип материала", selection: $selectedMaterialType) {
+                        ForEach(MaterialRequest.MaterialType.allCases, id: \.self) { type in
+                            Text(type.rawValue).tag(type)
+                        }
+                    }
+                    
+                    TextField("Наименование материала", text: $materialName)
+                    
+                    HStack {
+                        TextField("Количество", text: $quantity)
+                            .keyboardType(.decimalPad)
+                        
+                        Picker("Единица измерения", selection: $unit) {
+                            ForEach(units, id: \.self) { unitOption in
+                                Text(unitOption).tag(unitOption)
+                            }
+                        }
+                        .pickerStyle(MenuPickerStyle())
+                    }
+                    
+                    Picker("Срочность", selection: $selectedUrgency) {
+                        ForEach(MaterialRequest.UrgencyLevel.allCases, id: \.self) { urgency in
+                            Text(urgency.rawValue).tag(urgency)
+                        }
+                    }
+                    .pickerStyle(SegmentedPickerStyle())
+                }
+                
+                // Секция описания
+                Section(header: Text("Дополнительная информация")) {
+                    TextEditor(text: $description)
+                        .frame(height: 80)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.gray.opacity(0.3)))
+                }
+                
+                // Кнопка отправки
+                Section {
+                    Button(action: submitRequest) {
+                        HStack {
+                            Image(systemName: "paperplane.fill")
+                            Text("Отправить заявку")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .foregroundColor(.white)
+                    }
+                    .disabled(!isFormValid)
+                    .listRowBackground(isFormValid ? Color.blue : Color.gray)
+                }
+            }
+            .navigationTitle("Заявка на материалы")
+            .alert(isPresented: $showingAlert) {
+                Alert(
+                    title: Text("Результат отправки"),
+                    message: Text(alertMessage),
+                    dismissButton: .default(Text("OK"))
+                )
+            }
+        }
+    }
+}
+//
+//  NetworkManager.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import Foundation
+
+class NetworkManager: ObservableObject {
+    static let shared = NetworkManager()
+    
+    private init() {}
+    
+    // Функция отправки заявки на сервер
+    func sendMaterialRequest(_ request: MaterialRequest, completion: @escaping (Result<String, Error>) -> Void) {
+        // URL вашего сервера для обработки заявок
+        guard let url = URL(string: "https://your-company-server.com/api/material-requests") else {
+            completion(.failure(NetworkError.invalidURL))
+            return
+        }
+        
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "POST"
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        
+        do {
+            let jsonData = try JSONEncoder().encode(request)
+            urlRequest.httpBody = jsonData
+        } catch {
+            completion(.failure(error))
+            return
+        }
+        
+        URLSession.shared.dataTask(with: urlRequest) { data, response, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    completion(.failure(error))
+                    return
+                }
+                
+                guard let httpResponse = response as? HTTPURLResponse,
+                      httpResponse.statusCode == 200 else {
+                    completion(.failure(NetworkError.serverError))
+                    return
+                }
+                
+                completion(.success("Заявка успешно отправлена в отдел снабжения"))
+            }
+        }.resume()
+    }
+    
+    // Отправка по email (альтернативный способ)
+    func sendEmailNotification(_ request: MaterialRequest) -> String {
+        let emailBody = generateEmailBody(from: request)
+        
+        // В реальном приложении здесь был бы код для отправки email
+        // Например, через службу вроде SendGrid или встроенные возможности iOS
+        
+        return emailBody
+    }
+    
+    private func generateEmailBody(from request: MaterialRequest) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        
+        return """
+        ЗАЯВКА НА МАТЕРИАЛЫ
+        
+        Дата подачи: \(formatter.string(from: request.dateRequested))
+        
+        ИНФОРМАЦИЯ О ЗАЯВИТЕЛЕ:
+        ФИО: \(request.workerName)
+        Отдел: \(request.department)
+        
+        ЗАПРАШИВАЕМЫЙ МАТЕРИАЛ:
+        Тип: \(request.materialType)
+        Наименование: \(request.materialName)
+        Количество: \(request.quantity) \(request.unit)
+        Срочность: \(request.urgency.rawValue)
+        
+        ДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ:
+        \(request.description.isEmpty ? "Не указано" : request.description)
+        
+        ---
+        Отправлено из мобильного приложения MaterialOrderApp
+        """
+    }
+}
+
+enum NetworkError: Error, LocalizedError {
+    case invalidURL
+    case serverError
+    
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "Неправильный URL сервера"
+        case .serverError:
+            return "Ошибка сервера"
+        }
+    }
+}
+// В NetworkManager.swift добавьте:
+import UserNotifications
+
+func requestNotificationPermission() {
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+        if granted {
+            print("Разрешение на уведомления получено")
+        }
+    }
+}
+
+func sendLocalNotification(for request: MaterialRequest) {
+    let content = UNMutableNotificationContent()
+    content.title = "Заявка отправлена"
+    content.body = "Заявка на \(request.materialName) передана в отдел снабжения"
+    content.sound = .default
+    
+    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+    let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
+    
+    UNUserNotificationCenter.current().add(request)
+}
+//
+//  LocalStorageManager.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import Foundation
+
+class LocalStorageManager: ObservableObject {
+    @Published var savedRequests: [MaterialRequest] = []
+    
+    private let userDefaults = UserDefaults.standard
+    private let storageKey = "SavedMaterialRequests"
+    
+    init() {
+        loadRequests()
+    }
+    
+    func saveRequest(_ request: MaterialRequest) {
+        savedRequests.append(request)
+        saveToUserDefaults()
+    }
+    
+    func loadRequests() {
+        if let data = userDefaults.data(forKey: storageKey),
+           let requests = try? JSONDecoder().decode([MaterialRequest].self, from: data) {
+            savedRequests = requests
+        }
+    }
+    
+    private func saveToUserDefaults() {
+        if let data = try? JSONEncoder().encode(savedRequests) {
+            userDefaults.set(data, forKey: storageKey)
+        }
+    }
+    
+    func deleteRequest(at offsets: IndexSet) {
+        savedRequests.remove(atOffsets: offsets)
+        saveToUserDefaults()
+    }
+}
+//
+//  RequestsListView.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import SwiftUI
+
+struct RequestsListView: View {
+    @StateObject private var storageManager = LocalStorageManager()
+    
+    var body: some View {
+        NavigationView {
+            List {
+                ForEach(storageManager.savedRequests) { request in
+                    RequestRowView(request: request)
+                }
+                .onDelete(perform: storageManager.deleteRequest)
+            }
+            .navigationTitle("История заявок")
+            .toolbar {
+                EditButton()
+            }
+        }
+    }
+}
+
+struct RequestRowView: View {
+    let request: MaterialRequest
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(request.materialName)
+                    .font(.headline)
+                Spacer()
+                Text(request.urgency.rawValue)
+                    .font(.caption)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(urgencyColor(request.urgency))
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+            }
+            
+            Text("Заявитель: \(request.workerName)")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            
+            Text("Количество: \(request.quantity) \(request.unit)")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            
+            Text(request.dateRequested, style: .date)
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+    
+    private func urgencyColor(_ urgency: MaterialRequest.UrgencyLevel) -> Color {
+        switch urgency {
+        case .low: return .green
+        case .medium: return .orange
+        case .high: return .red
+        case .urgent: return .purple
+        }
+    }
+}
+//
+//  ContentView.swift
+//  MaterialOrderApp
+//
+//  Created by xsyoulia on 18.09.2025.
+//
+
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        TabView {
+            MaterialRequestForm()
+                .tabItem {
+                    Image(systemName: "plus.circle.fill")
+                    Text("Новая заявка")
+                }
+            
+            RequestsListView()
+                .tabItem {
+                    Image(systemName: "list.clipboard.fill")
+                    Text("История")
+                }
+        }
+    }
+}
+
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView()
+    }
+}
